@@ -101,8 +101,8 @@ QtObject:
     self.setheads(
       xxx(
         waitFor(self.client.getDebugChainHeadsV2()).data.data
-        .mapIt(toBlockLink(it.root) & " @ " & $it.slot)
-        .join("\n")
+          .mapIt(toBlockLink(it.root) & " @ " & $it.slot)
+          .join("\n")
       )
     )
     self.setidentity(xxx(waitFor(self.client.getNetworkIdentity()).data.data))

@@ -40,6 +40,18 @@ proc toAttestationInfo*(v: electra.Attestation): AttestationInfo =
     aggregation_bits: $v.aggregation_bits,
   )
 
+proc toAttestationInfo*(v: gloas.Attestation): AttestationInfo =
+  AttestationInfo(
+    slot: v.data.slot.int,
+    index: 0.int,
+    beacon_block_root: toBlockLink(v.data.beacon_block_root),
+    source_epoch: v.data.source.epoch.int,
+    source_root: toBlockLink(v.data.source.root),
+    target_epoch: v.data.target.epoch.int,
+    target_root: toBlockLink(v.data.target.root),
+    aggregation_bits: $v.aggregation_bits,
+  )
+
 QtObject:
   type AttestationList* = ref object of QAbstractTableModel
     # TODO this could be a generic ObjectTableModel, except generics + method don't work..

@@ -15,6 +15,13 @@ template xxx(body): untyped =
     debugEcho exc.msg
     @[]
 
+template xxxRes(body): untyped =
+  try:
+    body.get().data
+  except CatchableError as exc:
+    debugEcho exc.msg
+    @[]
+
 QtObject:
   type PoolModel* = ref object of QObject
     client: RestClientRef
@@ -65,14 +72,17 @@ QtObject:
     read = voluntaryExits
 
   proc updateAttestations*(self: PoolModel) {.slot.} =
+    let resp =
+      waitFor self.client.getPoolAttestationsV2Plain(none(Slot), none(CommitteeIndex))
     self.attestationsx.setNewData(
-      xxx(waitFor self.client.getPoolAttestations(none(base.Slot), none(base.CommitteeIndex)))
-      .mapIt(it.toAttestationInfo())
+      xxxRes(decodeBytes(GetPoolAttestationsResponse, resp.data, resp.contentType))
+        .mapIt(it.toAttestationInfo())
     )
 
   proc updateAttesterSlashings*(self: PoolModel) {.slot.} =
+    let resp = waitFor self.client.getPoolAttesterSlashingsV2Plain()
     self.attesterSlashingsx.setNewData(
-      xxx(waitFor self.client.getPoolAttesterSlashings())
+      xxxRes(decodeBytes(GetPoolAttesterSlashingsResponse, resp.data, resp.contentType))
     )
 
   proc updateProposerSlashings*(self: PoolModel) {.slot.} =

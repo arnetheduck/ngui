@@ -7,6 +7,13 @@ import
     voluntaryexitlist, utils,
   ]
 
+template bodyDeposits*(body: auto): seq[DepositInfo] =
+  ## Heze and Izar have no deposits in the block body (eth1 merge is done).
+  when consensusFork in {ConsensusFork.Heze, ConsensusFork.Izar}:
+    @[]
+  else:
+    body.deposits.mapIt(it.toDepositInfo())
+
 QtObject:
   type BlockModel* = ref object of QObject
     blck: ForkedSignedBeaconBlock
@@ -16,6 +23,7 @@ QtObject:
     proposer_slashingsx: ProposerSlashingList
     voluntary_exitsx: VoluntaryExitList
     genesis_time*: uint64
+    seconds_per_slot*: uint64
 
   proc delete*(self: BlockModel) =
     self.QObject.delete
@@ -24,7 +32,7 @@ QtObject:
     self.QObject.setup
 
   proc newBlockModel*(
-      forked: ForkedSignedBeaconBlock, genesis_time: uint64
+      forked: ForkedSignedBeaconBlock, genesis_time: uint64, seconds_per_slot: uint64
   ): BlockModel =
     let res = withBlck(forked):
       BlockModel(
@@ -32,8 +40,7 @@ QtObject:
         attestationsx: newAttestationList(
           forkyBlck.message.body.attestations.asSeq().mapIt(it.toAttestationInfo())
         ),
-        depositsx:
-          newDepositList(forkyBlck.message.body.deposits.mapIt(it.toDepositInfo())),
+        depositsx: newDepositList(bodyDeposits(forkyBlck.message.body)),
         attester_slashingsx:
           newAttesterSlashingList(forkyBlck.message.body.attester_slashings.asSeq()),
         proposer_slashingsx:
@@ -41,6 +48,7 @@ QtObject:
         voluntary_exitsx:
           newVoluntaryExitList(forkyBlck.message.body.voluntary_exits.asSeq()),
         genesis_time: genesis_time,
+        seconds_per_slot: seconds_per_slot,
       )
     res.setup()
     res
@@ -51,9 +59,7 @@ QtObject:
       self.attestationsx.setNewData(
         forkyBlck.message.body.attestations.asSeq().mapIt(it.toAttestationInfo())
       )
-      self.depositsx.setNewData(
-        forkyBlck.message.body.deposits.mapIt(it.toDepositInfo())
-      )
+      self.depositsx.setNewData(bodyDeposits(forkyBlck.message.body))
       self.attester_slashingsx.setNewData(
         forkyBlck.message.body.attester_slashings.asSeq()
       )
@@ -63,14 +69,16 @@ QtObject:
       self.voluntary_exitsx.setNewData(forkyBlck.message.body.voluntary_exits.asSeq())
 
   proc slotx*(self: BlockModel): int {.slot.} =
-    getForkedBlockField(self.blck, slot).int
+    withBlck(self.blck):
+      forkyBlck.message.slot.int
 
   QtProperty[int] slotx:
     read = slotx
 
   proc time*(self: BlockModel): string {.slot.} =
-    let t = self.genesis_time + getForkedBlockField(self.blck, slot) * SECONDS_PER_SLOT
-    $fromUnix(t.int64).utc
+    let slot = withBlck(self.blck):
+      forkyBlck.message.slot
+    $fromUnix((self.genesis_time + slot * self.seconds_per_slot).int64).utc
 
   QtProperty[string] time:
     read = time
@@ -82,37 +90,46 @@ QtObject:
     read = root
 
   proc proposer_index*(self: BlockModel): int {.slot.} =
-    getForkedBlockField(self.blck, proposer_index).int
+    withBlck(self.blck):
+      forkyBlck.message.proposer_index.int
 
   QtProperty[int] proposer_index:
     read = proposer_index
 
   proc parent_root*(self: BlockModel): string {.slot.} =
-    toBlockLink(getForkedBlockField(self.blck, parent_root))
+    withBlck(self.blck):
+      toBlockLink(forkyBlck.message.parent_root)
 
   QtProperty[string] parent_root:
     read = parent_root
 
   proc state_root*(self: BlockModel): string {.slot.} =
-    toDisplayHex(getForkedBlockField(self.blck, state_root).data)
+    withBlck(self.blck):
+      toDisplayHex(forkyBlck.message.state_root.data)
 
   QtProperty[string] state_root:
     read = state_root
 
   proc randao_reveal*(self: BlockModel): string {.slot.} =
-    toDisplayHex(getForkedBodyField(self.blck, randao_reveal))
+    withBlck(self.blck):
+      toDisplayHex(forkyBlck.message.body.randao_reveal)
 
   QtProperty[string] randao_reveal:
     read = randao_reveal
 
   proc eth1_data*(self: BlockModel): string {.slot.} =
-    RestJson.encode(getForkedBodyField(self.blck, eth1_data), pretty = true)
+    withBlck(self.blck):
+      when consensusFork in {ConsensusFork.Heze, ConsensusFork.Izar}:
+        "N/A"
+      else:
+        RestJson.encode(forkyBlck.message.body.eth1_data, pretty = true)
 
   QtProperty[string] eth1_data:
     read = eth1_data
 
   proc graffiti*(self: BlockModel): string {.slot.} =
-    $getForkedBodyField(self.blck, graffiti)
+    withBlck(self.blck):
+      $forkyBlck.message.body.graffiti
 
   QtProperty[string] graffiti:
     read = graffiti
