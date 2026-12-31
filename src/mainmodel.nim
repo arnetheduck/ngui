@@ -41,14 +41,17 @@ QtObject:
     var
       headBlock =
         (waitFor client.getBlockV2(BlockIdent.init(BlockIdentType.Head), cfg)).get()
-      epoch = getForkedBlockField(headBlock[], slot).epoch
+      epoch = withBlck(headBlock[]):
+        forkyBlck.message.slot.epoch
       genesis = (waitFor client.getGenesis()).data.data
       peerList = newPeerList(@[])
 
     let res = MainModel(
       app: app,
       cfg: cfg,
-      blck: newBlockModel(headBlock[], genesis.genesis_time),
+      blck: newBlockModel(
+        headBlock[], genesis.genesis_time, uint64(cfg.timeParams.SLOT_DURATION.seconds)
+      ),
       client: client,
       footer: newFooterModel(),
       peerList: peerList,

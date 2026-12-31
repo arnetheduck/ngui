@@ -2,3 +2,4 @@ nimbledeps/
 install/
 ngui
 /nimble.paths
+nimble.develop
